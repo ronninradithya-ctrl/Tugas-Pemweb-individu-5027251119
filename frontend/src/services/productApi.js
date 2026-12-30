@@ -5,7 +5,13 @@ const OFFLINE = 'Tidak dapat terhubung ke server. Pastikan backend sudah berjala
 async function request(url, options = {}) {
   let res;
   try {
-    res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...options });
+    res = await fetch(url, {
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      ...options,
+    });
   } catch {
     throw new Error(OFFLINE);
   }
@@ -15,6 +21,7 @@ async function request(url, options = {}) {
 }
 
 export const getProducts = () => request(BASE);
+export const getProductById = (id) => request(`${BASE}/${id}`);
 export const createProduct = (p) => request(BASE, { method: 'POST', body: JSON.stringify(p) });
 export const updateProduct = (p) => request(BASE, { method: 'PUT', body: JSON.stringify(p) });
 export const deleteProduct = (id) => request(`${BASE}/${id}`, { method: 'DELETE' });
