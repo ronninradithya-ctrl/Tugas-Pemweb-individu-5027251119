@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { Link } from 'react-router';
 import Button from '../atoms/Button';
 import ProductList from '../organisms/ProductList';
 import ProductFormModal from '../organisms/ProductFormModal';
 import DeleteModal from '../organisms/DeleteModal';
-import { getProducts, createProduct, updateProduct, deleteProduct } from '../../services/productApi';
 
 const sorters = {
   id: (a, b) => a.id - b.id,
@@ -12,32 +12,20 @@ const sorters = {
   az: (a, b) => a.name.localeCompare(b.name, 'id'),
 };
 
-export default function ProductPage() {
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
+export default function ProductPage({
+  products,
+  loading,
+  loadError,
+  viewMode,
+  onReload,
+  onSave,
+  onDelete,
+}) {
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState('id');
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [selected, setSelected] = useState(null); // produk yang sedang diedit
-  const [toDelete, setToDelete] = useState(null); // produk yang akan dihapus
-
-  async function loadProducts() {
-    setLoading(true);
-    try {
-      setProducts(await getProducts());
-      setLoadError('');
-    } catch (err) {
-      setLoadError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  // Dijalankan sekali saat halaman pertama kali tampil
-  useEffect(() => {
-    loadProducts();
-  }, []);
+  const [selected, setSelected] = useState(null);
+  const [toDelete, setToDelete] = useState(null);
 
   function openAdd() {
     setSelected(null);
@@ -54,21 +42,13 @@ export default function ProductPage() {
     setSelected(null);
   }
 
-  // Jika gagal, error dilempar ke modal supaya pesannya tampil di sana
-  async function saveProduct(data) {
-    if (data.id === null) {
-      const created = await createProduct({ name: data.name, price: data.price });
-      setProducts((prev) => [...prev, created]);
-    } else {
-      const updated = await updateProduct(data);
-      setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-    }
+  async function handleSave(data) {
+    await onSave(data);
     closeForm();
   }
 
-  async function removeProduct(id) {
-    await deleteProduct(id);
-    setProducts((prev) => prev.filter((p) => p.id !== id));
+  async function handleRemove(id) {
+    await onDelete(id);
     setToDelete(null);
   }
 
@@ -77,39 +57,61 @@ export default function ProductPage() {
     .sort(sorters[sort]);
 
   return (
-    <main className="page">
-      <header className="page-header">
+    <div>
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1>Manajemen Produk</h1>
-          <p className="subtitle">Kelola daftar produk dan harga dalam satu tempat.</p>
+          <h1 className="text-3xl font-extrabold text-slate-900">Manajemen Produk</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Kelola daftar produk dan harga dalam satu tempat.
+          </p>
         </div>
-        <Button variant="primary" onClick={openAdd}>+ Tambah Produk</Button>
+        <Button variant="primary" onClick={openAdd}>
+          + Tambah Produk
+        </Button>
       </header>
 
-      <div className="toolbar">
+      <div className="my-6 flex flex-wrap items-center gap-2.5">
         <input
-          className="search"
+          className="min-w-60 flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           type="search"
           placeholder="Cari nama produk..."
           aria-label="Cari nama produk"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Urutkan">
+        <select
+          className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          value={sort}
+          onChange={(e) => setSort(e.target.value)}
+          aria-label="Urutkan"
+        >
           <option value="id">Urut ID</option>
           <option value="cheap">Harga termurah</option>
           <option value="expensive">Harga termahal</option>
           <option value="az">Nama A-Z</option>
         </select>
-        <span className="count">{products.length} produk</span>
+        <Link
+          to="/settings"
+          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-teal-300 hover:text-teal-700"
+          title="Ubah tampilan di Settings"
+        >
+          Tampilan: <span className="capitalize text-teal-700">{viewMode}</span>
+        </Link>
+        <span className="ml-auto text-xs font-medium text-slate-500">
+          {products.length} produk
+        </span>
       </div>
 
-      {loading && <p className="empty">Memuat produk...</p>}
+      {loading && (
+        <p className="rounded-2xl border-2 border-dashed border-slate-300 py-12 text-center text-sm text-slate-500">
+          Memuat produk...
+        </p>
+      )}
 
       {!loading && loadError && (
-        <div className="alert">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
           <span>{loadError}</span>
-          <Button onClick={loadProducts}>Coba lagi</Button>
+          <Button onClick={onReload}>Coba lagi</Button>
         </div>
       )}
 
@@ -117,20 +119,31 @@ export default function ProductPage() {
         <>
           <ProductList
             products={visible}
-            emptyText={products.length === 0 ? 'Belum ada produk. Klik "Tambah Produk" untuk mulai.' : 'Tidak ada produk yang cocok.'}
+            viewMode={viewMode}
+            emptyText={
+              products.length === 0
+                ? 'Belum ada produk. Klik "Tambah Produk" untuk mulai.'
+                : 'Tidak ada produk yang cocok.'
+            }
             onEdit={openEdit}
             onDelete={setToDelete}
           />
-          <p className="footnote">
-            Menampilkan {visible.length} dari {products.length} produk
+          <p className="mt-4 text-xs text-slate-500">
+            Menampilkan {visible.length} dari {products.length} produk (mode {viewMode})
           </p>
         </>
       )}
 
-      {isFormOpen && <ProductFormModal product={selected} onSave={saveProduct} onClose={closeForm} />}
-      {toDelete && (
-        <DeleteModal product={toDelete} onConfirm={removeProduct} onClose={() => setToDelete(null)} />
+      {isFormOpen && (
+        <ProductFormModal product={selected} onSave={handleSave} onClose={closeForm} />
       )}
-    </main>
+      {toDelete && (
+        <DeleteModal
+          product={toDelete}
+          onConfirm={handleRemove}
+          onClose={() => setToDelete(null)}
+        />
+      )}
+    </div>
   );
 }
