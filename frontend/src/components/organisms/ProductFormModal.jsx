@@ -55,10 +55,16 @@ export default function ProductFormModal({ product, onSave, onClose }) {
           error={errors.price}
           hint="Harga harus lebih dari 0."
         />
-        {serverError && <p className="alert">{serverError}</p>}
-        <div className="modal-actions">
-          <Button onClick={onClose}>Batal</Button>
-          <Button type="submit" variant="primary" disabled={saving}>
+        {serverError && (
+          <p className="mt-3 rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+            {serverError}
+          </p>
+        )}
+        <div className="mt-5 flex gap-2.5">
+          <Button className="flex-1 py-2.5" onClick={onClose}>
+            Batal
+          </Button>
+          <Button type="submit" variant="primary" className="flex-1 py-2.5" disabled={saving}>
             {saving ? 'Menyimpan...' : isEdit ? 'Simpan Perubahan' : 'Simpan Produk'}
           </Button>
         </div>
